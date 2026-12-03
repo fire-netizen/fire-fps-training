@@ -21,6 +21,8 @@ export const LAYOUT = {
   siteD: { x: 228, z: -30, w: 24, d: 16, floors: 10, floorH: 3.1, truck: [212, -3.6], spawn: [220, -9.6] },
   siteE: { x: 372, z: -28, w: 28, d: 18, floors: 6, floorH: 3.2, truck: [354, -3.6], spawn: [362, -9.6], door: [380, -17], conn: [360, -17.6], hydrant: [346, -9.2] },
   interiorG: [1500, 0, 400],
+  interiorS: [1800, 0, 400],
+  siteS: { x: -28, z: 44, w: 22, d: 16, floors: 4, floorH: 3.5, truck: [-35, 32.5], spawn: [-30, 33.6], door: [-28, 37.8] },
   interiorB: [0, 0, 400],
   interiorC: [300, 0, 400],
   interiorD: [600, 0, 400],
@@ -126,8 +128,9 @@ export class World {
     this.intT.group.visible = name === 'tunnel';
     this.intR.group.visible = name === 'diner';
     this.intG.group.visible = name === 'garage';
+    if (this.intS) this.intS.group.visible = name === 'mall';
     this.engine.setZone(name);
-    this.lampSources = name === 'shop' ? this.intC.lamps : name === 'lab' ? this.intD.lamps : name === 'diner' ? this.intR.lamps : name === 'garage' ? this.intG.lamps : [];
+    this.lampSources = name === 'shop' ? this.intC.lamps : name === 'lab' ? this.intD.lamps : name === 'diner' ? this.intR.lamps : name === 'garage' ? this.intG.lamps : name === 'mall' && this.intS ? this.intS.lamps : [];
   }
 
   // ───────── 공통 빌더 ─────────

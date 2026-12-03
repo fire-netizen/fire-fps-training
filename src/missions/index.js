@@ -4,6 +4,7 @@ import { SmokeMission } from './m3-search.js';
 import { ExtinguishMission } from './m4-extinguish.js';
 import { AgentMission } from './m5-agents.js';
 import { InspectionMission } from './m10-inspection.js';
+import { MallInspectionMission } from './m13-mall.js';
 import { EscapeMission } from './m11-escape.js';
 import { GarageMission } from './m12-garage.js';
 import { LadderRescueMission, RappelMission, TunnelMission, WaspMission } from './m6-special.js';
@@ -118,6 +119,16 @@ export const MISSIONS = [
     objectives: ['소방차에서 송수 호스를 꺼내 송수구에 연결', '소방차 펌프를 가압해 스프링클러 송수 개시', '지하주차장 진입 · 제연설비 · 배연설비 가동', '소방차 수조 수량 감시 — 소화전에서 급수 연계', '남은 화점(차량 3대)을 진압하고 지휘관에게 보고'],
     tip: '송수구는 건물 외벽(빨강·파랑 표시)에 있습니다. 호스를 연결한 뒤 소방차 펌프 패널(E)에서 송수를 개시하세요. 수조 수량이 줄면 소화전에 연결해 보충해야 스프링클러가 계속 작동합니다. 지하는 연기가 짙으니 낮은 자세(C)와 열화상(T)을 쓰세요.',
     create: (G, d) => new GarageMission(G, d),
+  },
+  {
+    id: 'm13', no: '13', title: '건축물 소방시설 종합점검 — 중앙상가', dispatch: true, site: 'siteS', par: 480,
+    trucks: { best: ['pump'], ok: [], note: '종합점검은 점검 장비를 싣고 출동하는 일반 소방차(펌프차)면 충분합니다.' },
+    summary: '근린생활시설(상가) 1층의 감지기·소화기·유도등·방화문·피난통로·옥내소화전·수신기를 점검합니다. 이상이 있는 시설은 출동할 때마다 무작위로 달라집니다.',
+    goal: '소방시설 종합점검 절차 · 자동화재탐지설비·소화기·피난방화시설 판정 · 관계인 통보',
+    call: ['[종합점검 출동] 중앙상가(근린생활시설) 소방시설 종합점검 일정입니다.', '관계인(소방안전관리자)과 면담한 뒤 건물 안의 소방시설을 하나씩 점검하고, 불량 사항은 점검표에 기록해 시정을 통보할 것.', '이상 시설의 종류와 위치는 매번 다릅니다.'],
+    objectives: ['중앙상가 출입구로 이동해 관계인과 면담', '감지기 6곳 작동시험 (E 길게)', '소화기 5대의 제조연월·압력계·안전핀·호스·표지 확인', '유도등 · 방화문 · 피난통로 적치물 확인', '옥내소화전함과 수신기 상태 판정·조치', '점검 결과를 기록하고 관계인에게 시정 통보'],
+    tip: '복도 중앙을 따라 호실을 하나씩 확인하세요. 화면의 길 안내(N)가 다음 점검 대상을 알려 줍니다. 정상 시설을 불량으로, 불량 시설을 정상으로 판정하면 모두 감점입니다.',
+    create: (G, d) => new MallInspectionMission(G, d),
   },
 ];
 

@@ -9,6 +9,7 @@ export const ZONES = {
   tunnel: { fog: '#050506', density: 0.045, hemi: 0.18, sun: 0.0, bg: '#030304', hemiSky: '#3a4048', hemiGround: '#14120f', exposure: 1.35 },
   diner: { fog: '#33281e', density: 0.008, hemi: 1.0, sun: 0.0, bg: '#241a12', hemiSky: '#f0dcb8', hemiGround: '#7a5a3a', exposure: 1.1 },
   garage: { fog: '#1d1f22', density: 0.05, hemi: 0.75, sun: 0.0, bg: '#0e0f11', hemiSky: '#9aa3ad', hemiGround: '#3a3935', exposure: 1.35 },
+  mall: { fog: '#2c2824', density: 0.008, hemi: 1.0, sun: 0.0, bg: '#201d1a', hemiSky: '#e4dac6', hemiGround: '#6a5a48', exposure: 1.12 },
   shop: { fog: '#2c2824', density: 0.012, hemi: 0.95, sun: 0.0, bg: '#201d1a', hemiSky: '#d9cdb8', hemiGround: '#6a5a48', exposure: 1.1 },
 };
 
