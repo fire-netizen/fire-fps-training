@@ -5,7 +5,6 @@ import { ExtinguishMission } from './m4-extinguish.js';
 import { AgentMission } from './m5-agents.js';
 import { InspectionMission } from './m10-inspection.js';
 import { MallInspectionMission } from './m13-mall.js';
-import { EscapeMission } from './m11-escape.js';
 import { GarageMission } from './m12-garage.js';
 import { LadderRescueMission, RappelMission, TunnelMission, WaspMission } from './m6-special.js';
 
@@ -101,17 +100,7 @@ export const MISSIONS = [
     create: (G, d) => new InspectionMission(G, d),
   },
   {
-    id: 'm11', no: '11', title: '고층 화재 — 탈출구 차단, 완강기 탈출', dispatch: true, site: 'siteD', par: 240,
-    trucks: { best: ['aerial'], ok: ['pump'], note: '고층 화재는 고가굴절차를 우선 배치하고, 건물 내 피난기구(완강기) 사용법을 익혀 두어야 합니다.' },
-    summary: '3~10층 오피스텔 화재 진압 중 연기와 화염으로 출입구가 막혔습니다. 완강기를 지지대에 설치하고 벨트를 착용해 안전하게 탈출합니다.',
-    goal: '피난기구(완강기) 사용 순서 · 설치 가능 층(3~10층) · 탈출구 차단 시 대응',
-    call: ['[긴급] 중앙 오피스텔 화재 진압 중 대원 1명이 고립 — 계단 출입구가 화염으로 차단됨.', '출입구는 사용할 수 없습니다. 창가의 피난기구(완강기)를 이용해 탈출 바랍니다.', '층수는 출동 때마다 달라집니다. 하강 전 고정·벨트 착용을 꼭 확인할 것.'],
-    objectives: ['출입구(문) 상태 확인 — 탈출 불가 판단', '완강기 보관함을 열어 장비 꺼내기', '지지대(고정 브래킷)에 완강기 후크 고정', '로프 릴을 창밖으로 던져 내리기', '안전벨트를 가슴 부위에 단단히 착용', '창틀에 올라 하강 → 지상에서 벨트 해제 후 보고'],
-    tip: '순서를 지키세요: ① 보관함 → ② 지지대 고정 → ③ 로프 투하 → ④ 벨트 착용 → ⑤ 하강. 순서가 틀리면 감점됩니다. 하강 중에는 속도조절기가 자동으로 속도를 조절하므로 로프를 잡지 않습니다.',
-    create: (G, d) => new EscapeMission(G, d),
-  },
-  {
-    id: 'm12', no: '12', title: '지하주차장 화재 — 송수구 급수 · 제연 · 진압', dispatch: true, site: 'siteE', par: 330,
+    id: 'm12', no: '11', title: '지하주차장 화재 — 송수구 급수 · 제연 · 진압', dispatch: true, site: 'siteE', par: 330,
     trucks: { best: ['pump'], ok: ['cannon'], note: '송수구 급수와 호스 전개는 펌프차의 기본 임무입니다. 고가굴절차는 지하주차장 화재에 쓸 일이 거의 없습니다.' },
     summary: '화재 발생 약 10분 후, 지하주차장 스프링클러가 작동 중입니다. 소방차로 송수구에 급수하고 제연·배연설비를 가동한 뒤 잔불을 진압합니다.',
     goal: '송수구(스프링클러) 급수 · 제연·배연설비 활용 · 소화전 급수 연계 · 지하 화재 진입',
@@ -121,7 +110,7 @@ export const MISSIONS = [
     create: (G, d) => new GarageMission(G, d),
   },
   {
-    id: 'm13', no: '13', title: '건축물 소방시설 종합점검 — 중앙상가', dispatch: true, site: 'siteS', par: 480,
+    id: 'm13', no: '12', title: '건축물 소방시설 종합점검 — 중앙상가', dispatch: true, site: 'siteS', par: 480,
     trucks: { best: ['pump'], ok: [], note: '종합점검은 점검 장비를 싣고 출동하는 일반 소방차(펌프차)면 충분합니다.' },
     summary: '근린생활시설(상가) 1층의 감지기·소화기·유도등·방화문·피난통로·옥내소화전·수신기를 점검합니다. 이상이 있는 시설은 출동할 때마다 무작위로 달라집니다.',
     goal: '소방시설 종합점검 절차 · 자동화재탐지설비·소화기·피난방화시설 판정 · 관계인 통보',

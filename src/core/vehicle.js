@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, damp, dampAngle } from './util.js';
 
 const MAX_FWD = 17, MAX_REV = 6;
+const clampv = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class TruckDriver {
   /**
@@ -53,9 +54,12 @@ export class TruckDriver {
   update(dt) {
     const G = this.G, inp = G.input, T = this.truck, W = G.world;
     const st = inp.stick;
-    const th = st.analog ? -st.y : (inp.isDown('KeyW') ? 1 : 0) - (inp.isDown('KeyS') ? 1 : 0);
+    let th = st.analog ? -st.y : (inp.isDown('KeyW') ? 1 : 0) - (inp.isDown('KeyS') ? 1 : 0);
     const steer = st.analog ? st.x : (inp.isDown('KeyD') ? 1 : 0) - (inp.isDown('KeyA') ? 1 : 0);
     const brake = inp.isDown('Space');
+    const ops = !this.opts.target ? T.userData.ops : null;
+    this.locked = !!(ops && ops.kind === 'aerial' && (ops.pitch.rotation.z > 0.12 || ops.ext.position.x > 1.2));
+    if (this.locked && Math.abs(th) > 0.1) { th = 0; if (!this._lw || performance.now() - this._lw > 2500) { this._lw = performance.now(); G.ui.toast('붐이 펼쳐져 있어 운행할 수 없습니다 — 붐을 완전히 접으세요 (↓, X)', 'warn'); } }
     if (inp.pressed('KeyR')) { this.siren = !this.siren; G.sfx.click(); }
 
     // ── 속도
@@ -115,8 +119,44 @@ export class TruckDriver {
       this.canExitNow = Math.abs(this.v) < 2.5;
       if (inp.pressed('KeyE')) this.onE();
     }
-    G.ui.setPrompt(this.prompt ? this.prompt.label : null, null);
+    if (ops) this.operate(dt, ops, inp);
+    G.ui.setPrompt(this.prompt ? this.prompt.label + (this.opsInfo ? ' · ' + this.opsInfo : '') : null, null);
     G.player.human.update(dt, { speed: 0 });
+  }
+
+  // ── 특수차량 조작: 정차 상태에서만 (고가굴절차: 붐 회전·양각·신축 / 방수포차: 포 회전·양각·방수)
+  operate(dt, ops, inp) {
+    const G = this.G, P = G.player;
+    const L = inp.isDown('ArrowLeft') ? 1 : 0, R = inp.isDown('ArrowRight') ? 1 : 0, U = inp.isDown('ArrowUp') ? 1 : 0, Dn = inp.isDown('ArrowDown') ? 1 : 0;
+    const X = (inp.isDown('KeyX') ? 1 : 0) - (inp.isDown('KeyZ') ? 1 : 0); // X: 신축(펼침) / Z: 접음
+    const want = L || R || U || Dn || X;
+    const still = Math.abs(this.v) < 0.5;
+    if (want && !still && (!this._sw || performance.now() - this._sw > 2500)) { this._sw = performance.now(); G.ui.toast('정차한 뒤 조작하세요 (Space 브레이크)', 'warn'); }
+    if (ops.kind === 'aerial') {
+      if (still) {
+        ops.yaw.rotation.y += (L - R) * 0.55 * dt;
+        ops.pitch.rotation.z = clampv(ops.pitch.rotation.z + (U - Dn) * 0.4 * dt, 0, 1.3);
+        ops.ext.position.x = clampv(ops.ext.position.x + X * 2.6 * dt, 0.8, 10.8);
+      }
+      const len = 1.0 + (ops.ext.position.x - 0.8) + 6.4 + 0.4;
+      const h = 4.1 + Math.sin(ops.pitch.rotation.z) * (ops.ext.position.x + 5.9);
+      this.opsInfo = `붐 높이 ${h.toFixed(1)} m · 길이 ${len.toFixed(1)} m (←→ 회전 · ↑↓ 올림/내림 · Z/X 신축)`;
+    } else if (ops.kind === 'cannon') {
+      ops.yaw.rotation.y += (L - R) * 0.9 * dt;
+      ops.pitch.rotation.z = clampv(ops.pitch.rotation.z + (U - Dn) * 0.6 * dt, 0.0, 1.1);
+      const fire = inp.isDown('KeyF') || inp.mouse(0);
+      this.opsInfo = '방수포: ←→ 회전 · ↑↓ 각도 · F/클릭 방수';
+      if (fire && still) {
+        ops.pitch.updateWorldMatrix(true, false);
+        const m = ops.tip.clone().applyMatrix4(ops.pitch.matrixWorld);
+        const d = new THREE.Vector3(1, 0, 0).transformDirection(ops.pitch.matrixWorld);
+        G.fx.sprayWater(m, d, 'jet', dt * 3.2);
+        P.audio = { water: 0.5, powder: 0 };
+        return;
+      }
+      if (fire && !still && (!this._sw || performance.now() - this._sw > 2500)) { this._sw = performance.now(); G.ui.toast('정차한 뒤 방수하세요', 'warn'); }
+      P.audio = { water: 0, powder: 0 };
+    }
   }
 
   onE() {
@@ -144,5 +184,7 @@ export class TruckDriver {
     G.world.truckSolid.active = true;
     G.ui.setPrompt(null);
     this.v = 0;
+    P.audio = { water: 0, powder: 0 };
+    this.onStop && this.onStop();
   }
 }

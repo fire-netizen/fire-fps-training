@@ -31,6 +31,21 @@ export const LAYOUT = {
   siteT: { x: 116, z: -34, truck: [100, -3.6], spawn: [108, -9.6] },
 };
 
+// 임무 건물을 한 줄로 세우지 않고 도시처럼 분산: 북쪽 간선도로(NORTH_Z)와 남쪽 간선도로(SOUTH_Z)로 일부를 옮긴다.
+// 각 건물의 모든 좌표(건물·출동 위치·소화전·송수구 등)를 같은 만큼 이동해 도로와의 상대 위치를 그대로 유지한다.
+export const NORTH_Z = -135, SOUTH_Z = 100;
+const shiftSite = (S, dx, dz) => {
+  S.x += dx; S.z += dz; S.dx = dx; S.dz = dz;
+  for (const k of ['truck', 'spawn', 'door', 'conn', 'hydrant']) if (S[k]) S[k] = [S[k][0] + dx, S[k][1] + dz];
+};
+shiftSite(LAYOUT.siteB, -60, NORTH_Z); // 행복아파트 101동 → 북쪽 간선도로
+shiftSite(LAYOUT.siteT, 190, NORTH_Z); // 119 안전터널 → 북쪽 간선도로 동쪽 끝
+shiftSite(LAYOUT.siteE, -150, SOUTH_Z); // 푸른마을 아파트 3단지 → 남쪽 간선도로
+shiftSite(LAYOUT.siteC, -250, SOUTH_Z); // 한솥 분식 · 식당 → 남쪽 간선도로 서쪽
+// 새 간선도로를 잇는 남북 연결도로 x 좌표 (북: 보조도로 z=-52 ↔ 북쪽 간선 / 남: 보조도로 z=24 ↔ 남쪽 간선)
+export const LINK_N = [30, 142, 200];
+export const LINK_S = [-64, 92, 252];
+
 // 남북 방향 보조도로(교차로) x 좌표
 export const ROAD_X = [-64, 30, 92, 142, 200, 252, 318];
 
@@ -44,7 +59,7 @@ export class World {
     this.tex = { concrete: concreteTex(), asphalt: asphaltTex() };
     this.anisotropy = engine.renderer.capabilities.getMaxAnisotropy();
     this.zone = 'outdoor';
-    this.bounds = { minX: -135, maxX: 440, minZ: -75, maxZ: 62 };
+    this.bounds = { minX: -135, maxX: 440, minZ: -205, maxZ: 135 };
     this.lampSources = []; // 현재 구역의 정적 조명
     this.sites = {};
     this.buildOutdoor();
@@ -206,9 +221,9 @@ export class World {
     };
     plaza(-98, -14.5, 56, 7.4);
     plaza(L.siteA.x, -14.2, 36, 8.2);
-    plaza(L.siteB.x, -14.2, 44, 8.2);
-    plaza(L.siteC.x, -13.2, 34, 8.2);
-    plaza(L.siteT.x, -14.2, 36, 8.2);
+    plaza(L.siteB.x, -14.2 + L.siteB.dz, 44, 8.2);
+    plaza(L.siteC.x, -13.2 + L.siteC.dz, 34, 8.2);
+    plaza(L.siteT.x, -14.2 + L.siteT.dz, 36, 8.2);
     plaza(L.siteD.x, -14.2, 36, 8.2);
 
     this.buildStation();
@@ -219,6 +234,7 @@ export class World {
     this.buildSiteE();
     this.buildPortal();
     this.buildCity();
+    this.buildDistricts();
     buildRestaurant(this);
     buildHospital(this);
 
@@ -234,7 +250,7 @@ export class World {
     for (let x = -130; x < 430; x += 18) {
       for (const s of [-1, 1]) {
         if (nearSt(x, 9)) continue;
-        if (s < 0 && ((x > -125 && x < -70) || (x > 36 && x < 84) || (x > 150 && x < 200) || (x > 256 && x < 298) || (x > 212 && x < 244) || (x > 356 && x < 392))) continue;
+        if (s < 0 && ((x > -125 && x < -70) || (x > 36 && x < 84) || (x > 212 && x < 244))) continue;
         const t = makeTree(rand(0.9, 1.25));
         t.position.set(x + rand(-2, 2), 0.2, s * 11.5);
         t.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -324,8 +340,6 @@ export class World {
       this.box(grp, 2.4, 0.8, 0.08, 0, 3.7, 0, new THREE.MeshStandardMaterial({ map: labelTexture(t, { w: 480, h: 160, bg: '#1d6b3a', fg: '#fff', font: 'bold 54px sans-serif' }), roughness: 0.6 }), { cast: false });
     };
     sign(-64 + 9, -8.4, '← 소방서 · 중앙로');
-    sign(142 + 9, -8.4, '터널 방면 →');
-    sign(252 + 9, -8.4, '화재현장 구역 →');
     sign(318 + 9, 8.4, '주차타워 단지 →');
   }
 
@@ -501,9 +515,89 @@ export class World {
     this.box(g, 3, 0.5, 2, E.x - 4, 0.25, front + 3.6, std('#5a5d62', 0.6, 0.5), { solid: true, tag: 'vent' });
     for (let i = 0; i < 6; i++) this.box(g, 2.6, 0.04, 0.12, E.x - 4, 0.52, front + 3.0 + i * 0.25, std('#222428', 0.5), { cast: false });
     this.ventPos = new THREE.Vector3(E.x - 4, 0.6, front + 3.6);
-    this.plazaE = { x: E.x, z: -14.2 };
+    this.plazaE = { x: E.x, z: -14.2 + E.dz };
     const t = tiled(concreteTex(), 9, 2); t.anisotropy = this.anisotropy;
-    this.box(g, 36, 0.12, 8.2, E.x, 0.06, -14.2, new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }), { cast: false });
+    this.box(g, 36, 0.12, 8.2, E.x, 0.06, -14.2 + E.dz, new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }), { cast: false });
+  }
+
+  // 북쪽·남쪽 간선도로와 연결도로, 옮겨 간 임무 건물 주변의 도시 구성
+  buildDistricts() {
+    const g = this.out, L = LAYOUT;
+    const rt = tiled(roadTex(), 960 / 40, 1); rt.anisotropy = this.anisotropy;
+    const roadMat = new THREE.MeshStandardMaterial({ map: rt, roughness: 0.92 });
+    const conc = tiled(concreteTex(), 960 / 3.2, 1); conc.anisotropy = this.anisotropy;
+    const walkMat = new THREE.MeshStandardMaterial({ map: conc, roughness: 0.95 });
+    for (const zc of [NORTH_Z, SOUTH_Z]) {
+      const r = this.mesh(g, new THREE.PlaneGeometry(960, 14), roadMat, 100, 0.02, zc, { cast: false });
+      r.rotation.x = -Math.PI / 2;
+      for (const s of [-1, 1]) this.box(g, 960, 0.2, 3.6, 100, 0.1, zc + s * 8.8, walkMat, { cast: false });
+    }
+    // 연결도로: 보조도로 ↔ 간선도로
+    const links = [...LINK_N.map((x) => [x, -57, NORTH_Z + 7]), ...LINK_S.map((x) => [x, 29, SOUTH_Z - 7])];
+    const walk = new THREE.MeshStandardMaterial({ color: '#9c9a94', roughness: 0.95 });
+    for (const [x, z0, z1] of links) {
+      const len = Math.abs(z1 - z0), cz = (z0 + z1) / 2;
+      const t = tiled(roadTex(), len / 40, 1); t.anisotropy = this.anisotropy;
+      const grp = new THREE.Group(); grp.position.set(x, 0.023, cz); grp.rotation.y = Math.PI / 2; g.add(grp);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 12), new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; grp.add(m);
+      for (const s of [-1, 1]) this.box(g, 1.6, 0.2, len, x + s * 6.8, 0.1, cz, walk, { cast: false });
+    }
+    // 건물이 있는 구간(소방차 진입 포장구역 포함) — 나무·가로등·일반 건물을 두지 않음
+    const holdN = [[L.siteB.x - 24, L.siteB.x + 24], [L.siteT.x - 22, L.siteT.x + 22]];
+    const holdS = [[L.siteC.x - 20, L.siteC.x + 20], [L.siteE.x - 22, L.siteE.x + 26]];
+    const inHold = (hold, x, m = 0) => hold.some(([a, b]) => x > a - m && x < b + m);
+    const linkX = (arr, x, m) => arr.some((lx) => Math.abs(x - lx) < m);
+    // 가로수·가로등 (건물 쪽 보도는 비움)
+    for (const [zc, hold, linkSet] of [[NORTH_Z, holdN, []], [SOUTH_Z, holdS, LINK_S]]) {
+      for (let x = -130; x < 430; x += 20) for (const s of [-1, 1]) {
+        if (linkX(linkSet, x, 10)) continue;
+        if (s < 0 && inHold(hold, x)) continue;
+        const t = makeTree(rand(0.9, 1.25));
+        t.position.set(x + rand(-2, 2), 0.2, zc + s * 11.5);
+        t.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        g.add(t);
+        this.solid(t.position.x, 1, t.position.z, 0.7, 2, 0.7, 'tree', { water: false, view: false });
+      }
+      for (let x = -120; x < 430; x += 34) for (const s of [-1, 1]) {
+        if (linkX(linkSet, x, 8)) continue;
+        if (s < 0 && inHold(hold, x, 4)) continue;
+        const l = makeLamp(); l.position.set(x, 0.2, zc + s * 9.7);
+        if (s > 0) l.rotation.y = Math.PI;
+        l.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+        g.add(l);
+        this.solid(x, 2.5, zc + s * 9.7, 0.5, 5, 0.5, 'lamp', { water: false, view: false });
+      }
+    }
+    // 간선도로변 일반 건물 (정면이 도로를 향하는 북쪽 줄)
+    const walls = ['#a99f92', '#8f9aa0', '#b7a791', '#9aa08f', '#b09a94', '#c0bbb0'];
+    const rowFront = { n: NORTH_Z - 19, s: SOUTH_Z - 19 }; // 임무 건물과 같은 정면선
+    const row = (front, hold, linkSet, seed) => {
+      let x = -150, i = seed;
+      while (x < 450) {
+        const w = rand(16, 30), d = rand(12, 20), floors = 3 + ((i * 7) % 6);
+        const cx = x + w / 2;
+        const blocked = inHold(hold, cx, w / 2 + 3) || linkX(linkSet, cx, w / 2 + 9);
+        if (!blocked) this.building({ x: cx, z: front - d / 2 - rand(0, 3), w, d, floors, floorH: 3.4, wall: walls[i % walls.length], variant: i % 2 });
+        x += w + rand(3, 8); i++;
+      }
+    };
+    row(rowFront.n + 0, holdN, [], 1);
+    row(rowFront.s + 0, holdS, LINK_S, 3);
+    // 주도로 북쪽: 임무 건물이 떠난 자리를 일반 건물로 채움 (정면선 z=-18)
+    for (const [cx, w, d, fl, wall] of [[172, 30, 16, 6, '#b4a99a'], [116, 26, 14, 4, '#9aa8b0'], [276, 24, 14, 3, '#b8a28c'], [372, 28, 17, 7, '#a8a39a']]) {
+      this.building({ x: cx, z: -18 - d / 2 - 1, w, d, floors: fl, floorH: 3.4, wall, variant: fl % 2 });
+    }
+    // 방향 표지판 (연결도로 입구)
+    const sign = (x, z, t) => {
+      const grp = new THREE.Group(); grp.position.set(x, 0, z); g.add(grp);
+      this.box(grp, 0.12, 3.6, 0.12, 0, 1.8, 0, PM.grey, { cast: false });
+      this.box(grp, 3.2, 0.8, 0.08, 0, 3.7, 0, new THREE.MeshStandardMaterial({ map: labelTexture(t, { w: 640, h: 160, bg: '#1d6b3a', fg: '#fff', font: 'bold 50px sans-serif' }), roughness: 0.6 }), { cast: false });
+    };
+    sign(142 + 9, -8.4, '↑ 북쪽 간선 · 행복아파트 101동');
+    sign(200 + 9, -8.4, '↑ 119 안전터널 방면');
+    sign(252 + 9, 8.4, '↓ 남쪽 간선 · 푸른마을 3단지');
+    sign(92 + 9, 8.4, '↓ 남쪽 간선 · 한솥 분식');
+    
   }
 
   buildCity() {
@@ -511,11 +605,12 @@ export class World {
     const walls = ['#a99f92', '#8f9aa0', '#b7a791', '#9aa08f', '#b09a94', '#c0bbb0'];
     const spanS = landmarkSpan('S'), spanN = landmarkSpan('N'); // 새 랜드마크 건물과 겹치는 배경 건물은 만들지 않음
     const clash = (span, x0, x1) => span.some(([a, b]) => x1 > a && x0 < b);
+    const corrN = LINK_N.map((l) => [l - 9, l + 9]), corrS = LINK_S.map((l) => [l - 9, l + 9]); // 새 연결도로 구간은 비워 둠
     let x = -150;
     let i = 0;
     while (x < 450) {
       const w = rand(16, 30), d = rand(14, 22), floors = 3 + ((i * 7) % 7);
-      if (!clash(spanS, x, x + w)) this.building({ x: x + w / 2, z: 34 + d / 2 + rand(0, 6), w, d, floors, floorH: 3.4, wall: walls[i % walls.length], variant: i % 3 === 0 ? 1 : 0 });
+      if (!clash(spanS, x, x + w) && !clash(corrS, x, x + w)) this.building({ x: x + w / 2, z: 34 + d / 2 + rand(0, 6), w, d, floors, floorH: 3.4, wall: walls[i % walls.length], variant: i % 3 === 0 ? 1 : 0 });
       x += w + rand(3, 8);
       i++;
     }
@@ -523,7 +618,7 @@ export class World {
     while (x < 450) {
       const w = rand(18, 32), d = rand(14, 22), floors = 4 + ((i * 5) % 9);
       const cx = x + w / 2;
-      const skip = (cx > -128 && cx < -70) || (cx > 38 && cx < 86) || (cx > 150 && cx < 194) || (cx > 262 && cx < 292) || clash(spanN, x, x + w);
+      const skip = (cx > -128 && cx < -70) || (cx > 38 && cx < 86) || (cx > 150 && cx < 194) || (cx > 262 && cx < 292) || clash(spanN, x, x + w) || clash(corrN, x, x + w);
       if (!skip) this.building({ x: cx, z: -62 - d / 2, w, d, floors, floorH: 3.4, wall: walls[(i + 2) % walls.length], variant: i % 2 });
       x += w + rand(3, 7);
       i++;
@@ -539,7 +634,7 @@ export class World {
     const m = makeFireTruck(type);
     m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     T.add(m);
-    Object.assign(T.userData, { model: m, type, flash: m.userData.flash, lights: m.userData.lights, hosePoint: m.userData.hosePoint, size: m.userData.size });
+    Object.assign(T.userData, { model: m, type, flash: m.userData.flash, lights: m.userData.lights, hosePoint: m.userData.hosePoint, size: m.userData.size, ops: m.userData.ops || null });
     if (this.truckSolid) this.placeTruck(T.position.x, T.position.z, T.rotation.y);
   }
 

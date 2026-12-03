@@ -65,7 +65,7 @@ export class MallInspectionMission extends Mission {
     };
 
     // ── 감지기 6 (복도 2 + 호실 4) — 1~2개 불량
-    const detSpots = [[0, 5], [0, 14], [room('L', 0).cx, room('L', 0).cz], [room('L', 1).cx, room('L', 1).cz], [room('R', 0).cx, room('R', 0).cz], [room('R', 1).cx, room('R', 1).cz]];
+    const detSpots = [[0, 5], [0, 14], [room('L', 0).cx, room('L', 0).cz + 1.7], [room('L', 1).cx, room('L', 1).cz + 1.7], [room('R', 0).cx, room('R', 0).cz + 1.7], [room('R', 1).cx, room('R', 1).cz + 1.7]]; // 호실 조명(중앙)과 겹치지 않게 비켜 설치
     const badDet = new Set(shuffle([0, 1, 2, 3, 4, 5]).slice(0, chance(0.5) ? 2 : 1));
     detSpots.forEach(([x, z], i) => {
       const g = new THREE.Group(); g.position.copy(I.p(x, I.H - 0.04, z));
@@ -78,13 +78,15 @@ export class MallInspectionMission extends Mission {
 
     // ── 소화기 5 — 1~3대 이상
     const kinds = ['old', 'gauge', 'pin', 'hose', 'sign'];
+    // 소화기는 벽면(두께 0.26 → 표면 ±0.13)에 딱 붙여 설치: wall=벽 표면 x, n=열린 공간 쪽 방향
+    const WS = 0.13;
     const extList = [
-      { at: [-C + 0.2, 1.7], stand: [-C + 1.2, 1.7], face: 1, place: '복도 입구 쪽' },
-      { at: [C - 0.2, 12.4], stand: [C - 1.2, 12.4], face: -1, place: '복도 중간' },
-      { at: [-(C + 0.3), room('L', 1).cz + 1.6], stand: [-(C + 1.4), room('L', 1).cz + 1.6], face: 1, place: '편의점 안' },
-      { at: [C + 0.3, room('R', 0).cz + 1.6], stand: [C + 1.4, room('R', 0).cz + 1.6], face: -1, place: '미용실 안' },
-      { at: [C + 0.3, room('R', 2).cz + 1.6], stand: [C + 1.4, room('R', 2).cz + 1.6], face: -1, place: '방재실 안' },
-    ];
+      { wall: -(C - WS), n: 1, z: 1.7, place: '복도 입구 쪽' },
+      { wall: C - WS, n: -1, z: 12.4, place: '복도 중간' },
+      { wall: -(C + WS), n: -1, z: room('L', 1).cz + 1.6, place: '편의점 안' },
+      { wall: C + WS, n: 1, z: room('R', 0).cz + 1.6, place: '미용실 안' },
+      { wall: C + WS, n: 1, z: room('R', 2).cz + 1.6, place: '방재실 안' },
+    ].map((e) => ({ ...e, at: [e.wall + e.n * 0.11, e.z], stand: [e.wall + e.n * 1.1, e.z], face: e.n }));
     const badExt = new Map();
     shuffle([0, 1, 2, 3, 4]).slice(0, 1 + Math.floor(rnd() * 3)).forEach((i) => badExt.set(i, pick(kinds)));
     extList.forEach((s, i) => {
@@ -104,7 +106,7 @@ export class MallInspectionMission extends Mission {
       if (spec.pin) add(e, new THREE.TorusGeometry(0.03, 0.006, 6, 12), PM.silver, 0.05, 0.8, 0);
       if (spec.hose) add(e, new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6), PM.black, 0.08, 0.6, 0.02);
       own(e);
-      if (spec.sign) { const sg = new THREE.Group(); sg.position.copy(I.p(s.at[0] + 0.0, 1.5, s.at[1])); sg.add(new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.14), new THREE.MeshBasicMaterial({ map: labelTexture('소화기', { w: 256, h: 96, bg: '#c8281f', fg: '#fff', font: 'bold 54px sans-serif' }) }))); sg.rotation.y = s.face > 0 ? Math.PI / 2 : -Math.PI / 2; sg.position.x += s.face * 0.12; own(sg); }
+      if (spec.sign) { const sg = new THREE.Group(); sg.position.copy(I.p(s.wall + s.n * 0.02, 1.5, s.at[1])); sg.add(new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.14), new THREE.MeshBasicMaterial({ map: labelTexture('소화기', { w: 256, h: 96, bg: '#c8281f', fg: '#fff', font: 'bold 54px sans-serif' }) }))); sg.rotation.y = s.face > 0 ? Math.PI / 2 : -Math.PI / 2; own(sg); }
       reg({ id: `ext${i}`, type: 'ext', grp: 'ext', label: `소화기 ${i + 1} 점검 (${s.place})`, ok: !k, why, spec, place: s.place, stand: I.p(s.stand[0], 0, s.stand[1]), pos: I.p(s.at[0], 1.0, s.at[1]), name: `소화기 ${i + 1}` });
     });
 
@@ -128,14 +130,13 @@ export class MallInspectionMission extends Mission {
     [{ n: '방재실 방화문', x: C, z: room('R', 2).cz, st: [0.6, room('R', 2).cz - 0.5], side: 'room' }, { n: '비상구 방화문', x: 0, z: D, st: [-0.7, D - 2.0], side: 'back' }].forEach((s, i) => {
       const k = fdKind[i];
       const g = new THREE.Group(); g.position.copy(I.p(s.x, 0, s.z));
-      if (s.side === 'room') {
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.1, 0.85), std('#6b7076', 0.5, 0.5)); leaf.position.set(0.5, 1.05, -0.9); g.add(leaf);
-        if (k === 'wedge') { const w = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.1, 0.12), std('#b58a5a', 0.8)); w.position.set(0.3, 0.05, -0.5); g.add(w); }
-        plate(g, '방화문', 2.35, Math.PI / 2, { w: 0.5, h: 0.18 }).position.x = -0.15;
+      if (s.side === 'room') { // 문짝: 문틀 한쪽(z=-0.8)에 경첩을 두고 방 안쪽으로 90° 열려 벽에 닿지 않게
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.1, 0.07), std('#6b7076', 0.5, 0.5)); leaf.position.set(0.7, 1.05, -0.78); g.add(leaf);
+        if (k === 'wedge') { const w = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.12), std('#b58a5a', 0.8)); w.position.set(1.0, 0.045, -0.6); w.rotation.y = 0.4; g.add(w); }
       } else {
         const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.1, 0.07), std('#5c6a62', 0.5, 0.5)); leaf.position.set(0, 1.05, 0.12); g.add(leaf);
-        if (k === 'locked') { const ch = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 6, 14), std('#4a4d52', 0.4, 0.8)); ch.position.set(0.5, 1.0, -0.05); g.add(ch); const lk = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.06), std('#d4a82a', 0.4, 0.8)); lk.position.set(0.5, 0.8, -0.05); g.add(lk); }
-        plate(g, '방화문', 2.4, Math.PI, { w: 0.5, h: 0.18 }).position.z = -0.05;
+        if (k === 'locked') { const ch = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 6, 14), std('#4a4d52', 0.4, 0.8)); ch.position.set(0.5, 1.0, 0.07); g.add(ch); const lk = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.06), std('#d4a82a', 0.4, 0.8)); lk.position.set(0.5, 0.8, 0.07); g.add(lk); }
+        plate(g, '방화문', 1.75, Math.PI, { w: 0.5, h: 0.18 }).position.z = 0.075;
       }
       own(g);
       const why = { wedge: '고임목으로 문을 열어 고정(자동으로 닫히지 않음)', closer: '도어클로저(자동폐쇄장치) 파손 — 닫히지 않음', locked: '비상구가 체인·자물쇠로 잠겨 있음' }[k];
@@ -157,10 +158,10 @@ export class MallInspectionMission extends Mission {
     // ── 옥내소화전함
     {
       const hk = chance(0.6) ? pick(['nohose', 'nonozzle', 'lamp', 'blocked']) : 'ok';
-      const g = new THREE.Group(); g.position.copy(I.p(C - 0.16, 0, 5.7));
+      const g = new THREE.Group(); g.position.copy(I.p(C - 0.13 - 0.11, 0, 5.7));
       const cab = new THREE.MeshStandardMaterial({ map: labelTexture('옥내소화전', { w: 256, h: 340, bg: '#b4231b', fg: '#fff', font: 'bold 44px sans-serif' }), roughness: 0.5 });
       add(g, new THREE.BoxGeometry(0.22, 1.2, 0.7), cab, 0, 1.35, 0);
-      const lamp = add(g, new THREE.SphereGeometry(0.05, 10, 8), std(hk === 'lamp' ? '#3a1a18' : '#ff3a2a', 0.4, 0, { emissive: hk === 'lamp' ? '#000' : '#ff3a2a', emissiveIntensity: hk === 'lamp' ? 0 : 1.6 }), -0.14, 2.1, 0);
+      const lamp = add(g, new THREE.SphereGeometry(0.05, 10, 8), std(hk === 'lamp' ? '#3a1a18' : '#ff3a2a', 0.4, 0, { emissive: hk === 'lamp' ? '#000' : '#ff3a2a', emissiveIntensity: hk === 'lamp' ? 0 : 1.6 }), -0.115, 2.1, 0);
       void lamp; own(g);
       if (hk === 'blocked') { const bb = W.box(grp, 1.0, 0.9, 0.8, I.p(C - 1.0, 0, 0).x, 0.45, I.p(0, 0, 5.7).z, std('#b58a5a', 0.85), { solid: true, tag: 'clutter', water: false, view: false }); I.track(W.solids[W.solids.length - 1]); this.addProp(bb); }
       const why = { nohose: '호스가 비치되어 있지 않음', nonozzle: '관창(노즐)이 분실됨', lamp: '위치표시등이 꺼져 있음', blocked: '함 앞에 물건이 쌓여 개방이 불가능함' }[hk];
@@ -171,13 +172,13 @@ export class MallInspectionMission extends Mission {
     {
       const R2 = room('R', 2);
       const sc = pick(['bell', 'bell', 'battery', 'ok', 'ok']);
-      const g = new THREE.Group(); g.position.copy(I.p(I.halfW - 0.5, 1.35, R2.cz - 1.4));
+      const g = new THREE.Group(); g.position.copy(I.p(I.halfW - 0.13 - 0.15, 1.35, R2.cz - 1.4));
       add(g, new THREE.BoxGeometry(0.3, 0.9, 0.7), std('#7a2a24', 0.45, 0.4), 0, 0, 0);
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: labelTexture('수신기 ▣', { w: 256, h: 256, bg: '#7a2a24', fg: '#fff', font: 'bold 44px sans-serif' }) }));
       pl.rotation.y = -Math.PI / 2; pl.position.x = -0.155; g.add(pl);
       own(g);
       const why = { bell: '경종(음향장치) 스위치가 정지 위치', battery: '예비전원(축전지) 이상 표시등 점등', ok: '' }[sc];
-      reg({ id: 'panel', type: 'panel', grp: 'panel', label: '자동화재탐지설비 수신기 확인', ok: sc === 'ok', why, mode: sc, stand: I.p(I.halfW - 1.9, 0, R2.cz - 1.4), pos: I.p(I.halfW - 0.5, 1.5, R2.cz - 1.4), name: '수신기', radius: 2.4 });
+      reg({ id: 'panel', type: 'panel', grp: 'panel', label: '자동화재탐지설비 수신기 확인', ok: sc === 'ok', why, mode: sc, stand: I.p(I.halfW - 1.9, 0, R2.cz - 1.4), pos: I.p(I.halfW - 0.3, 1.5, R2.cz - 1.4), name: '수신기', radius: 2.4 });
     }
 
     // ── 관계인 (소방안전관리자)

@@ -70,27 +70,43 @@ export function makeFireTruck(type = 'pump') {
     for (let i = 0; i < 11; i++) add(g, rbox(0.05, 0.05, 0.8, 0.01), M.silver, -3.9 + i * 0.46, 3.62, 0);
   }
   if (type === 'cannon') {
-    // 지붕 방수포(모니터): 받침 · 굴절관 · 긴 포신 · 노즐
+    // 지붕 방수포(모니터): 받침 → 회전부(yaw) → 포신 피벗(pitch) → 포신·노즐 (조작 가능)
     add(g, new THREE.CylinderGeometry(0.34, 0.42, 0.34, 16), M.silver, -0.6, 3.6, 0);
-    add(g, new THREE.CylinderGeometry(0.2, 0.2, 0.7, 12), M.red, -0.6, 4.05, 0);
-    const bar = add(g, new THREE.CylinderGeometry(0.17, 0.2, 2.3, 14), M.silver, 0.45, 4.5, 0, { rz: -Math.PI / 2 + 0.28 });
-    add(g, new THREE.CylinderGeometry(0.24, 0.17, 0.5, 14), M.black, 1.7, 4.88, 0, { rz: -Math.PI / 2 + 0.28 });
+    const mYaw = new THREE.Group(); mYaw.position.set(-0.6, 3.8, 0); g.add(mYaw);
+    add(mYaw, new THREE.CylinderGeometry(0.2, 0.2, 0.7, 12), M.red, 0, 0.25, 0);
+    const mPitch = new THREE.Group(); mPitch.position.set(0, 0.62, 0); mYaw.add(mPitch);
+    add(mPitch, new THREE.SphereGeometry(0.22, 12, 10), M.silver, 0, 0, 0);
+    add(mPitch, new THREE.CylinderGeometry(0.17, 0.2, 2.3, 14), M.silver, 1.15, 0, 0, { rz: -Math.PI / 2 });
+    add(mPitch, new THREE.CylinderGeometry(0.24, 0.17, 0.5, 14), M.black, 2.4, 0, 0, { rz: -Math.PI / 2 });
+    mPitch.rotation.z = 0.28;
     add(g, rbox(1.4, 0.5, 2.2, 0.1), std('#2b6cb0', 0.5, 0.2), -3.4, 3.55, 0); // 대용량 수조
     for (const s of [-1, 1]) add(g, new THREE.CylinderGeometry(0.1, 0.1, 0.9, 10), M.silver, -2.0, 3.2, s * 1.2, { rz: Math.PI / 2 });
+    g.userData.ops = { kind: 'cannon', yaw: mYaw, pitch: mPitch, tip: new THREE.Vector3(2.75, 0, 0) };
   }
   if (type === 'aerial') {
-    // 굴절 붐(접은 상태) + 회전대 + 바스켓 + 아웃트리거
+    // 회전대(yaw) → 붐 피벗(pitch/양각) → 기본 붐 + 신축 붐(extend) + 바스켓, 아웃트리거
     add(g, new THREE.CylinderGeometry(0.75, 0.85, 0.5, 18), M.grey, -2.6, 3.6, 0);
-    add(g, rbox(7.2, 0.42, 0.5, 0.06), M.red, 0.8, 4.1, 0, { rz: 0.0 });
-    add(g, rbox(0.5, 0.5, 0.44, 0.05), M.silver, 4.3, 4.1, 0);
-    add(g, rbox(3.6, 0.32, 0.4, 0.05), M.yellow, 2.4, 4.55, 0);
-    add(g, rbox(1.0, 0.9, 1.1, 0.06), M.white, 3.9, 4.55, 0);
-    add(g, rbox(1.06, 0.06, 1.16, 0.02), M.silver, 3.9, 5.0, 0);
+    const bYaw = new THREE.Group(); bYaw.position.set(-2.6, 3.9, 0); g.add(bYaw);
+    const bPitch = new THREE.Group(); bPitch.position.set(0, 0.2, 0); bYaw.add(bPitch);
+    add(bPitch, new THREE.CylinderGeometry(0.2, 0.2, 0.7, 12), M.silver, 0, 0, 0, { rx: Math.PI / 2 });
+    add(bPitch, rbox(6.4, 0.42, 0.5, 0.06), M.red, 3.2, 0.1, 0);
+    const ext = new THREE.Group(); ext.position.set(0.8, 0.5, 0); bPitch.add(ext);
+    add(ext, rbox(5.2, 0.32, 0.4, 0.05), M.yellow, 2.6, 0, 0);
+    const basket = new THREE.Group(); basket.position.set(5.5, 0.0, 0); ext.add(basket);
+    add(basket, rbox(1.0, 0.1, 1.1, 0.03), M.silver, 0.4, -0.05, 0);
+    for (const sz of [-1, 1]) add(basket, rbox(1.0, 0.9, 0.06, 0.02), M.white, 0.4, 0.45, sz * 0.55);
+    add(basket, rbox(0.06, 0.9, 1.1, 0.02), M.white, 0.9, 0.45, 0);
+    add(basket, rbox(0.06, 0.9, 1.1, 0.02), M.white, -0.1, 0.45, 0);
+    const legs = [];
     for (const sx of [-2.9, 1.9]) for (const s of [-1, 1]) {
-      add(g, rbox(0.14, 0.14, 1.2, 0.03), M.silver, sx, 0.6, s * 1.9);
-      add(g, new THREE.CylinderGeometry(0.28, 0.28, 0.08, 14), M.black, sx, 0.05, s * 2.5);
-      add(g, rbox(0.12, 0.7, 0.12, 0.02), M.silver, sx, 0.4, s * 2.5);
+      const leg = new THREE.Group(); leg.position.set(sx, 0.6, s * 1.5); g.add(leg);
+      add(leg, rbox(0.14, 0.14, 1.0, 0.03), M.silver, 0, 0, s * 0.5);
+      const foot = new THREE.Group(); foot.position.set(0, 0, s * 1.0); leg.add(foot);
+      add(foot, rbox(0.12, 0.7, 0.12, 0.02), M.silver, 0, -0.3, 0);
+      add(foot, new THREE.CylinderGeometry(0.28, 0.28, 0.08, 14), M.black, 0, -0.62, 0);
+      legs.push({ leg, foot, s });
     }
+    g.userData.ops = { kind: 'aerial', yaw: bYaw, pitch: bPitch, ext, basket, legs };
   }
   const lbR = add(g, rbox(0.42, 0.2, 0.9, 0.05), std('#ff2a1a', 0.3, 0, { emissive: '#ff2a1a', emissiveIntensity: 1 }), 3.2, 3.5, -0.45);
   const lbB = add(g, rbox(0.42, 0.2, 0.9, 0.05), std('#1f6bff', 0.3, 0, { emissive: '#1f6bff', emissiveIntensity: 1 }), 3.2, 3.5, 0.45);

@@ -33,7 +33,7 @@ export class InspectionMission extends Mission {
     const own = (o) => { grp.add(o); this.addProp(o); return o; };
 
     // ── 감지기 4개 (천장)
-    [[-4, 3], [4, 3], [-4, 8], [4, 8]].forEach(([x, z], i) => {
+    [[-6, 3], [6, 3], [-6, 8], [6, 8]].forEach(([x, z], i) => { // 조명 패널(±3.5)과 겹치지 않게 비켜 설치
       const g = new THREE.Group();
       g.position.copy(I.p(x, 3.1, z));
       add(g, new THREE.CylinderGeometry(0.16, 0.16, 0.07, 18), std('#f2f2ee', 0.5), 0, 0, 0);
@@ -49,7 +49,7 @@ export class InspectionMission extends Mission {
 
     // ── 수신기
     const panel = new THREE.Group();
-    panel.position.copy(I.p(-7.7, 1.35, 7.6));
+    panel.position.copy(I.p(-7.74, 1.35, 7.6));
     add(panel, new THREE.BoxGeometry(0.2, 0.8, 0.6), std('#7a2a24', 0.45, 0.4), 0, 0, 0);
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: labelTexture('수신기 ▣', { w: 256, h: 256, bg: '#7a2a24', fg: '#fff', font: 'bold 44px sans-serif' }) }));
     pl.rotation.y = Math.PI / 2; pl.position.x = 0.105; panel.add(pl);
@@ -61,10 +61,10 @@ export class InspectionMission extends Mission {
 
     // ── 소화기 4대
     const specs = [
-      { pos: [7.4, 9.0], made: year - 3, gauge: 'ok', pin: true, ok: true },
-      { pos: [-7.4, 3.2], made: year - 12, gauge: 'ok', pin: true, ok: false, why: `제조 ${year - 12}년 — 내용연수(10년) 초과` },
-      { pos: [-7.4, 10.0], made: year - 4, gauge: 'low', pin: true, ok: false, why: '압력계 지침이 적색(저압)' },
-      { pos: [7.4, 3.0], made: year - 2, gauge: 'ok', pin: false, ok: false, why: '안전핀·봉인이 없음' },
+      { pos: [7.74, 8.6], made: year - 3, gauge: 'ok', pin: true, ok: true },
+      { pos: [-7.74, 3.2], made: year - 12, gauge: 'ok', pin: true, ok: false, why: `제조 ${year - 12}년 — 내용연수(10년) 초과` },
+      { pos: [-7.74, 9.0], made: year - 4, gauge: 'low', pin: true, ok: false, why: '압력계 지침이 적색(저압)' },
+      { pos: [7.74, 3.3], made: year - 2, gauge: 'ok', pin: false, ok: false, why: '안전핀·봉인이 없음' },
     ];
     specs.forEach((s, i) => {
       const e = new THREE.Group();
@@ -75,6 +75,11 @@ export class InspectionMission extends Mission {
       add(e, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 14), std(s.gauge === 'ok' ? '#2a9a4a' : '#d02a22', 0.4), 0.0, 0.7, 0.09, { rx: Math.PI / 2 });
       if (s.pin) add(e, new THREE.TorusGeometry(0.03, 0.006, 6, 12), PM.silver, 0.05, 0.8, 0);
       own(e);
+      { // 소화기 표지판: 벽면에 딱 붙여 소화기 바로 위에
+        const dir = s.pos[0] > 0 ? 1 : -1;
+        const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.15), new THREE.MeshBasicMaterial({ map: labelTexture('소화기', { w: 256, h: 96, bg: '#c8281f', fg: '#fff', font: 'bold 54px sans-serif' }) }));
+        sg.position.copy(I.p(dir * 7.84, 1.5, s.pos[1])); sg.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2; own(sg);
+      }
       const x = { i, ...s, judged: false, mesh: e };
       this.exts.push(x);
       this.addInteract({

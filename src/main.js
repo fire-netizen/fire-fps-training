@@ -131,12 +131,24 @@ class Game {
   }
 
   // 자유 운전: 하차(E)할 때까지 소방차를 직접 조종
-  enterTruck() {
-    if (this.player.control) return;
-    this.input.hit.delete("KeyE");
+  async enterTruck() {
+    if (this.player.control || this.state !== 'play') return;
+    this.input.hit.delete('KeyE');
+    this.state = 'modal';
+    const cards = Object.values(TRUCK_TYPES).map((t) => `<div class="tk"><b>${t.icon} ${t.name}</b><p>${t.desc}</p></div>`).join('');
+    const id = await this.ui.ask(`<div class="brief"><div class="eyebrow">소방차 탑승</div><h2>어떤 차량으로 운행할까요?</h2>
+      <style>.tk{border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 12px;margin:7px 0;text-align:left}.tk p{margin:3px 0;font-size:13px;opacity:.92}</style>${cards}</div>`,
+      [...Object.values(TRUCK_TYPES).map((t) => ({ label: `${t.icon} ${t.short}`, value: t.id })), { label: '취소', value: null }]);
+    this.ui.close();
+    if (!id) { this.resume(); return; }
+    this.world.setTruckType(id);
+    this.resume();
+    this.input.hit.delete('KeyE');
     this.driver = new TruckDriver(this, { siren: false });
+    this.driver.onStop = () => { this.hubObjectives(); };
     this.driver.start();
-    this.ui.setObjectives('소방차 운전', [{ text: 'W/S 가속·후진 · A/D 조향 · Space 브레이크 · R 사이렌', active: true }, { text: '정차 후 E 키로 내리기', active: false }]);
+    const extra = id === 'aerial' ? '←→ 붐 회전 · ↑↓ 붐 올림/내림 · Z/X 붐 신축 (정차 중)' : id === 'cannon' ? '←→ 포 회전 · ↑↓ 포 각도 · F 또는 클릭 방수 (정차 중)' : '';
+    this.ui.setObjectives('소방차 운전', [{ text: 'W/S 가속·후진 · A/D 조향 · Space 브레이크 · R 사이렌', active: true }, ...(extra ? [{ text: extra, active: true }] : []), { text: '정차 후 E 키로 내리기', active: false }]);
   }
 
   // 출동 전 소방차 선택: 상황에 맞는 차량을 고른다 (적합도는 임무 정의의 trucks 에 기록)
@@ -196,6 +208,15 @@ class Game {
     this.driver = null;
     this.ui.setMarker(null);
     this.ui.setPrompt(null);
+    if (how === 'cancel') { // 출동 중 포기: 임무를 취소하고 소방서로 복귀
+      await this.enterHub();
+      this.ui.show(true);
+      this.input.active = true;
+      await this.ui.fade(false, 500);
+      this.ui.toast('출동을 취소했습니다 — 임무가 자동으로 취소되었습니다', 'info');
+      this.resume();
+      return 'cancel';
+    }
     if (how === 'skip') { await this.dispatch(def); return; }
     W.placeTruck(site.truck[0], site.truck[1], 0);
     this.player.root.visible = true;
@@ -273,7 +294,7 @@ class Game {
     await this.ui.fade(true, 500);
     this.removeHubIts();
     this.ui.show(false);
-    if (def.dispatch) await this.driveDispatch(def);
+    if (def.dispatch && (await this.driveDispatch(def)) === 'cancel') return;
     const m = def.create(this, def);
     this.player.resetStats(this.progress);
     this.player.allowed = { hose: false, ext: false, tic: false };
@@ -301,7 +322,7 @@ class Game {
     W.placeTruck(home[0], home[1]);
     this.player.root.visible = false;
     const dist = site.truck[0] - home[0];
-    this.cut = { t: 0, dur: clamp(dist / 40, 4.5, 8.5), x0: home[0], x1: site.truck[0], z: home[1], done: null, finished: false };
+    this.cut = { t: 0, dur: clamp(dist / 40, 4.5, 8.5), x0: home[0], x1: site.truck[0], z: home[1], z1: site.truck[1], done: null, finished: false };
     this.state = 'dispatch';
     const finished = new Promise((res) => (this.cut.done = res));
     await this.ui.fade(false, 500);
@@ -323,6 +344,9 @@ class Game {
     const r = await this.ui.pause();
     this.ui.close();
     this.pausing = false;
+    if (r === 'abort' && !this.mission && this.driver && this.driver.opts.target && !this.driver.arrived) { // 출동 중 포기 → 임무 자동 취소
+      this.driver.arrived = true; this.driver.opts.onArrive('cancel'); return;
+    }
     if (r === 'abort' && this.mission) { this.mission.aborted = true; this.mission.finish(false, '임무를 중단했습니다.'); this.state = 'play'; this.input.active = false; }
     else this.resume();
   }
@@ -439,14 +463,24 @@ class Game {
       const c = this.cut;
       c.t += dt;
       const k = clamp(c.t / c.dur, 0, 1), e = k * k * (3 - 2 * k);
-      const x = lerp(c.x0, c.x1, e);
-      this.world.placeTruck(x, c.z);
-      cam.position.set(x - 13, 4.6, c.z + 8.5);
-      cam.lookAt(x + 5, 1.5, c.z - 0.5);
+      // 주도로를 따라 동쪽으로 간 뒤, 현장이 다른 도로에 있으면 연결도로로 꺾어 올라가거나 내려간다
+      const turn = Math.abs(c.z1 - c.z) > 2;
+      const kx = turn ? clamp(e / 0.62, 0, 1) : e, kz = turn ? clamp((e - 0.62) / 0.38, 0, 1) : 0;
+      const x = lerp(c.x0, c.x1, kx), zz = lerp(c.z, c.z1, kz);
+      const yaw = turn && kz > 0 ? (c.z1 < c.z ? Math.PI / 2 : -Math.PI / 2) : 0;
+      this.world.placeTruck(x, zz, yaw);
+      const fx = Math.cos(yaw), fz = -Math.sin(yaw); // 차량 진행 방향
+      cam.position.set(x - fx * 13 - fz * 8.5, 4.6, zz - fz * 13 + fx * 8.5);
+      cam.lookAt(x + fx * 5, 1.5, zz + fz * 5);
       this.engine.follow(this.world.truck.position);
       if (c.t >= c.dur && !c.finished) { c.finished = true; c.done(); }
     } else if (this.state === 'play') {
-      if (inp.pressed('KeyV')) this.ui.toast(this.camRig.toggleFp() ? '1인칭 시점 (V: 3인칭으로 전환)' : '3인칭 시점 (V: 1인칭으로 전환)', 'info');
+      const driving = !!(P.control && P.control.opts); // 소방차 운전 중에는 1인칭 금지
+      if (driving && this.camRig.fp) this.camRig.toggleFp();
+      if (inp.pressed('KeyV')) {
+        if (driving) this.ui.toast('소방차 운전 중에는 1인칭 시점을 쓸 수 없습니다', 'info');
+        else this.ui.toast(this.camRig.toggleFp() ? '1인칭 시점 (V: 3인칭으로 전환)' : '3인칭 시점 (V: 1인칭으로 전환)', 'info');
+      }
       P.update(dt);
       this.camRig.update(dt, P, inp, { aiming: P.aiming, spray: !!P.spray, aimYaw: P.aimCmd ? P.aimCmd.yaw : 0, aimPitch: P.aimCmd ? P.aimCmd.pitch : 0 });
       if (this.shake > 0) { const k = this.shake; cam.position.x += (Math.random() - 0.5) * k * 0.6; cam.position.y += (Math.random() - 0.5) * k * 0.6; cam.position.z += (Math.random() - 0.5) * k * 0.6; this.shake = Math.max(0, this.shake - dt * 1.8); }

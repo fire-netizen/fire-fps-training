@@ -287,7 +287,12 @@ export class Player {
       const before = this._m.copy(this.pos);
       G.world.move(this.pos, this.radius, mx * spd * dt, mz * spd * dt);
       moved = Math.hypot(this.pos.x - before.x, this.pos.z - before.z) / Math.max(dt, 1e-4);
-      if (!this.aiming) this.heading = dampAngle(this.heading, Math.atan2(mx, mz), 14, dt);
+      if (!this.aiming && !G.camRig.fp) this.heading = dampAngle(this.heading, Math.atan2(mx, mz), 14, dt);
+    }
+    if (G.camRig.fp) { // 1인칭: 머리(시선)가 먼저 돌고 몸이 따라 돈다 — 이동 중에는 몸이 시선 방향을 향함
+      const diff = wrapAngle(yaw - this.heading), LIM = 1.0; // 머리는 몸 기준 ±57°까지만 돌아감
+      if (Math.abs(diff) > LIM) this.heading = yaw - Math.sign(diff) * LIM;
+      this.heading = dampAngle(this.heading, yaw, len > 0.01 ? 12 : 2.5, dt);
     }
     if (this.aiming || this.tool === 'tic') this.heading = dampAngle(this.heading, yaw, 16, dt);
     // 카메라가 어깨 뒤에 자리잡은 뒤(몸이 정면을 향함)에 분사 시작

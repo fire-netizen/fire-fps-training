@@ -247,7 +247,7 @@ export class LadderRescueMission extends FieldMission {
     const Apt = V(x0, 0, front + 3.95), Bpt = V(x0, by, front + 2.05);
     const tr = W.truck.position;
     this.ringA = this.ring(Apt.x, Apt.z, 1.2, '#ffd24a');
-    this.amb = V(tr.x + 8.5, 0, -6.4);
+    this.amb = V(tr.x + 8.5, 0, tr.z - 2.8);
     this.ambRing = this.ring(this.amb.x, this.amb.z, 1.8, '#4be08a');
     // 들것 (인계 지점)
     const st = makeStretcher();
@@ -771,7 +771,7 @@ export class WaspMission extends FieldMission {
     this.baseSetup();
     const front = C.z + C.d / 2; // -17
     this.front = front;
-    const nx = 269.3, ny = 6.15, nz = front + 0.42;
+    const nx = C.x - 6.7, ny = 6.15, nz = front + 0.42;
     this.nest = V(nx, ny, nz);
 
     // 벌집 모델
@@ -791,12 +791,12 @@ export class WaspMission extends FieldMission {
     // 소방차 · 장비
     const tr = W.truck.position;
     this.suppPt = V(tr.x, 0, tr.z - 2.9);
-    this.amb = V(tr.x + 8, 0, -6.4);
+    this.amb = V(tr.x + 8, 0, tr.z - 2.8);
     this.ambRing = this.ring(this.amb.x, this.amb.z, 1.6, '#4be08a');
     this.nestRing = this.ring(this.nest.x, this.nest.z + 5.5, 1.4, '#ff8a3a');
 
     // 사다리 위치 (벌집 바로 옆 벽)
-    const Apt = V(268.15, 0, front + 2.5), Bpt = V(268.15, 5.45, front + 0.55);
+    const Apt = V(C.x - 7.85, 0, front + 2.5), Bpt = V(C.x - 7.85, 5.45, front + 0.55);
     this.setupLadderKit({
       truckPt: this.suppPt, A: Apt, B: Bpt, topStand: null, face: Math.PI, extra: 0.8,
       canTake: () => this.swarmDone,
